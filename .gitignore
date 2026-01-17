@@ -1,0 +1,20 @@
+# Composer
+/vendor/
+/composer.lock
+
+# System
+.DS_Store
+Thumbs.db
+
+# Config (Contains Secrets)
+config/database.php
+config/s3.php
+test_db.php
+setup_db.php
+
+# IDE
+.idea/
+.vscode/
+
+# Environment (If used later)
+.env
