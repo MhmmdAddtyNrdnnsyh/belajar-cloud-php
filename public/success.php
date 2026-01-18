@@ -4,8 +4,16 @@ require_once __DIR__ . '/../config/database.php';
 
 // Ambil data peserta terbaru (Opsional, hanya untuk demo menampilkan foto)
 // Di real app, sebaiknya passing ID via session atau parameter URL yang dienkripsi
-$stmt = $pdo->query("SELECT * FROM peserta ORDER BY id DESC LIMIT 1");
-$peserta = $stmt->fetch();
+$peserta = null;
+try {
+    $stmt = $pdo->query("SELECT * FROM peserta ORDER BY id DESC LIMIT 1");
+    $peserta = $stmt->fetch();
+} catch (PDOException $e) {
+    // Log error atau tampilkan pesan jika perlu debugging
+    // Di production sebaiknya log ke file, bukan echo langsung
+    error_log($e->getMessage()); 
+    // Kita biarkan $peserta null, jadi UI tetap jalan tapi bagian data kosong/hidden
+}
 ?>
 
 <!DOCTYPE html>
