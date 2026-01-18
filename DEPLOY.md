@@ -1,130 +1,200 @@
-# Panduan Deployment ke Server Nginx (Ubuntu/Debian)
+# Panduan Deployment Aplikasi Cloud PHP (Ubuntu/Debian)
 
-Berikut adalah langkah-langkah untuk mendeploy aplikasi ini ke server menggunakan Nginx dan PHP-FPM.
+Panduan ini berisi langkah-langkah lengkap untuk mendeploy aplikasi "Belajar Cloud PHP" ke server Linux (khususnya Ubuntu/Debian).
 
-## 1. Persiapan Server
+Anda bisa memilih menggunakan **Nginx** atau **Apache2** sebagai web server. Keduanya dijelaskan secara rinci di bawah.
 
-Pastikan server Anda sudah terupdate:
+---
 
+## 1. Persiapan Awal (Wajib)
+
+Lakukan langkah ini sebelum memilih web server.
+
+### Update System
+Pastikan daftar paket server Anda sudah yang terbaru.
 ```bash
 sudo apt update
 sudo apt upgrade -y
 ```
 
-Install Nginx, PHP, dan ekstensi yang dibutuhkan:
-
+### Install Tools Umum
+Install git, zip, unzip, dsb yang dibutuhkan untuk manajemen source code.
 ```bash
-# Install Nginx dan git
-sudo apt install nginx git zip unzip -y
+sudo apt install git zip unzip curl -y
+```
 
-# Install PHP dan ekstensi (sesuaikan versi, misal 8.1 atau 8.2)
-sudo apt install php8.1-fpm php8.1-mysql php8.1-xml php8.1-curl php8.1-mbstring -y
-
-# Install Composer
+### Install Composer
+Aplikasi ini membutuhkan Composer untuk manage dependency PHP.
+```bash
 curl -sS https://getcomposer.org/installer | php
 sudo mv composer.phar /usr/local/bin/composer
 ```
 
-## 2. Setup Database (AWS RDS)
+---
 
-Karena Anda menggunakan **AWS RDS**, Anda tidak perlu menginstall database server (MariaDB/MySQL) di server EC2 ini. Anda cukup menghubungkan aplikasi ke RDS.
+## 2. Setup Aplikasi & Database
 
-1. **Pastikan Security Group** RDS Anda mengizinkan koneksi dari IP server EC2 ini (atau Security Group EC2 ini) pada port **3306**.
-2. **Siapkan Endpoint, User, dan Password** dari AWS Console RDS Anda.
-
-Buat database dan user (jika belum dibuat saat wizard RDS):
-Anda bisa koneksi ke RDS dari server ini (atau dari laptop Anda pakai DBeaver/MySQL Workbench) untuk membuat database aplikasi:
-
-```bash
-# Install mysql client untuk tes koneksi (opsional)
-sudo apt install default-mysql-client -y
-
-# Koneksi ke RDS
-mysql -h endpoint-rds-anda.region.rds.amazonaws.com -u admin_user -p
-
-# Di dalam shell MySQL:
-CREATE DATABASE belajar_cloud;
-EXIT;
-```
-
-Jalankan script SQL schema (jika ada) ke RDS:
-```bash
-mysql -h endpoint-rds-anda.region.rds.amazonaws.com -u admin_user -p belajar_cloud < sql/schema.sql
-```
-
-## 3. Clone & Setup Aplikasi
-
-Pindah ke direktori web root:
-
+### Clone Repository
+Masuk ke direktori web (`/var/www`) dan clone source code.
 ```bash
 cd /var/www
-sudo git clone https://github.com/username-anda/belajar-cloud-php.git
-sudo chown -R www-data:www-data belajar-cloud-php
+sudo git clone https://github.com/adttskzk/belajar-cloud-php.git
+# Ubah user owner ke current user sementara agar bisa edit file tanpa sudo
+sudo chown -R $USER:$USER belajar-cloud-php
 cd belajar-cloud-php
 ```
 
-Salin file konfigurasi:
-
+### Setup Konfigurasi PHP
+Salin file example menjadi file konfigurasi asli.
 ```bash
 cp config/database.example.php config/database.php
 cp config/s3.example.php config/s3.php
 ```
 
-Edit konfigurasi dengan data asli Anda:
-
+Edit file `config/database.php` dan `config/s3.php` sesuai kredensial Anda (AWS RDS dan AWS S3).
 ```bash
 nano config/database.php
-```
-*Isi `DB_HOST` dengan Endpoint RDS Anda, dan sesuaikan username/password.*
-
-```bash
 nano config/s3.php
 ```
-*Isi credential S3 Anda.*
 
-Install dependency PHP:
-
+### Install PHP Dependencies
 ```bash
-sudo -u www-data composer install --no-dev --optimize-autoloader
+composer install --no-dev --optimize-autoloader
 ```
 
-## 4. Konfigurasi Nginx
+### Setup Database
+Karena menggunakan AWS RDS, pastikan Security Group RDS mengizinkan inbound traffik dari IP Server EC2 ini pada port **3306**.
 
-Buat file konfigurasi server block baru. Anda bisa menggunakan contoh yang sudah disediakan:
+Anda perlu membuat database dan tabel:
+1. Koneksi dari laptop anda (DBeaver/Workbench) atau dari server ini:
+   ```bash
+   sudo apt install default-mysql-client -y
+   mysql -h endpoint-rds.amazonaws.com -u admin_user -p
+   ```
+2. Buat database:
+   ```sql
+   CREATE DATABASE belajar_cloud;
+   use belajar_cloud;
+   -- copy paste isi file sql/database.sql di sini
+   ```
+   Atau import langsung dari terminal:
+   ```bash
+   mysql -h endpoint-rds... -u admin_user -p belajar_cloud < sql/database.sql
+   ```
 
+---
+
+## 3. Konfigurasi Web Server
+
+Silakan pilih salah satu opsi di bawah ini: **Opsi A (Nginx)** atau **Opsi B (Apache2)**.
+
+### OPSI A: Menggunakan Nginx (High Performance)
+
+Nginx dikenal ringan dan cepat, sering dipadukan dengan PHP-FPM.
+
+#### A1. Install Nginx & PHP-FPM
+Install Nginx dan versi PHP yang sesuai (contoh menggunakan PHP 8.1, sesuaikan jika repository anda punya versi 8.2/8.3).
+```bash
+sudo apt install nginx php8.1-fpm php8.1-mysql php8.1-xml php8.1-curl php8.1-mbstring php8.1-gd -y
+```
+
+#### A2. Konfigurasi Server Block
+Copy file `nginx.conf.example` yang sudah disediakan ke direktori konfigurasi Nginx.
 ```bash
 sudo cp nginx.conf.example /etc/nginx/sites-available/belajar-cloud-php
-sudo nano /etc/nginx/sites-available/belajar-cloud-php
 ```
 
-**Penting:**
-- Ubah `server_name` sesuai domain atau IP server Anda.
-- Pastikan `root` mengarah ke `/var/www/belajar-cloud-php/public`.
-- Pastikan versi `fastcgi_pass` sesuai dengan PHP yang Anda install (cek dengan `ls /var/run/php/`).
-
-Aktifkan konfigurasi:
-
+Edit file tersebut:
 ```bash
+sudo nano /etc/nginx/sites-available/belajar-cloud-php
+```
+**Yang perlu dicek:**
+- `server_name`: Isi dengan Public IP Server EC2 atau domain anda (misal `54.123.45.67`).
+- `root`: Pastikan mengarah ke `/var/www/belajar-cloud-php/public`.
+- `fastcgi_pass`: Pastikan socket path sesuai versi PHP yang diinstall (misal `unix:/var/run/php/php8.1-fpm.sock`). Cek dengan `ls /var/run/php/`.
+
+#### A3. Aktifkan Site
+Matikan default config Nginx (opsional) dan aktifkan config kita.
+```bash
+sudo rm /etc/nginx/sites-enabled/default
 sudo ln -s /etc/nginx/sites-available/belajar-cloud-php /etc/nginx/sites-enabled/
-sudo nginx -t # Cek sintaks error
+```
+
+#### A4. Masalah Izin (Permissions)
+Nginx menggunakan user `www-data`. Berikan hak akses ke folder aplikasi.
+```bash
+sudo chown -R www-data:www-data /var/www/belajar-cloud-php
+sudo chmod -R 755 /var/www/belajar-cloud-php
+```
+
+#### A5. Restart Nginx
+```bash
+sudo nginx -t # Pastikan syntax OK
 sudo systemctl restart nginx
 ```
 
-## 5. Permissions
+---
 
-Pastikan Nginx bisa menulis ke direktori uploads jika Anda menyimpan file lokal (tapi di project ini kita pakai S3, jadi mungkin tidak butuh write permission ke folder public untuk upload, kecuali untuk log atau cache jika ada).
+### OPSI B: Menggunakan Apache2 (Flexible)
 
-Jika ada folder yang perlu ditulisi (misal `uploads` lokal sementara), beri akses:
+Apache sangat umum digunakan dan mendukung `.htaccess` secara native.
 
+#### B1. Install Apache2 & Apache PHP Module
 ```bash
-# sudo chown -R www-data:www-data storage # Contoh jika ada folder storage
+sudo apt install apache2 libapache2-mod-php8.1 php8.1-mysql php8.1-xml php8.1-curl php8.1-mbstring php8.1-gd -y
 ```
 
-## 6. Selesai
+#### B2. Konfigurasi Virtual Host
+Copy file `apache.conf.example` ke direktori Apache.
+```bash
+sudo cp apache.conf.example /etc/apache2/sites-available/belajar-cloud-php.conf
+```
 
-Buka domain atau IP anda di browser.
+Edit file tersebut:
+```bash
+sudo nano /etc/apache2/sites-available/belajar-cloud-php.conf
+```
+**Yang perlu dicek:**
+- `ServerName`: Isi dengan Public IP atau domain.
+- `DocumentRoot`: Pastikan mengarah ke `/var/www/belajar-cloud-php/public`.
 
-### Troubleshooting
-- Jika terjadi error 500, cek log error Nginx: `sudo tail -f /var/log/nginx/error.log`.
-- Jika "File not found", pastikan setting `root` di Nginx benar mengarah ke folder `public`.
-- Pastikan kredensial S3 dan Database sudah benar.
+#### B3. Enable Site & Rewrite Module
+Module rewrite penting untuk routing PHP yang bersih (agar URL tidak error 404).
+```bash
+sudo a2dissite 000-default.conf
+sudo a2ensite belajar-cloud-php.conf
+sudo a2enmod rewrite
+```
+
+#### B4. Masalah Izin (Permissions)
+Apache juga menggunakan user `www-data`.
+```bash
+sudo chown -R www-data:www-data /var/www/belajar-cloud-php
+sudo chmod -R 755 /var/www/belajar-cloud-php
+```
+
+#### B5. Restart Apache
+```bash
+sudo systemctl restart apache2
+```
+
+---
+
+## 4. Verifikasi dan Troubleshooting
+
+1. **Akses Browser**: Buka `http://PUBLIC_IP_ANDA/`.
+2. **Cek Koneksi Database**: Coba register user baru. Jika sukses, database aman.
+3. **Cek Upload S3**: Upload foto saat register. Jika foto muncul, S3 aman.
+
+### Error 500 (Internal Server Error)
+Biasanya masalah di PHP atau Database.
+- **Nginx**: Cek `sudo tail -f /var/log/nginx/error.log`
+- **Apache**: Cek `sudo tail -f /var/log/apache2/error.log`
+
+### Error 404 pada halaman selain Home
+Berarti setting routing gagal.
+- **Nginx**: Cek `try_files` di konfigurasi nginx.
+- **Apache**: Pastikan `AllowOverride All` ada di conf dan `mod_rewrite` aktif.
+
+### Permission Denied
+Server tidak bisa baca file atau tulis log (jika ada fitur tulis file lokal). Jalankan ulang perintah `chown` root folder ke `www-data`.

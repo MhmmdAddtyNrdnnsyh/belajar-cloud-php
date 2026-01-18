@@ -1,0 +1,15 @@
+<VirtualHost *:80>
+    # Jika belum punya domain, isi dengan Public IP server (contoh: 3.25.58.50)
+    ServerName 3.25.58.50
+    ServerAdmin webmaster@localhost
+    DocumentRoot /var/www/belajar-cloud-php/public
+
+    <Directory /var/www/belajar-cloud-php/public>
+        Options Indexes FollowSymLinks
+        AllowOverride All
+        Require all granted
+    </Directory>
+
+    ErrorLog ${APACHE_LOG_DIR}/error.log
+    CustomLog ${APACHE_LOG_DIR}/access.log combined
+</VirtualHost>

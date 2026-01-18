@@ -1,6 +1,6 @@
 server {
     listen 80;
-    server_name example.com; # Ganti dengan domain atau IP Anda
+    server_name _; # Gunakan underscore (_) atau Public IP server Anda jika belum punya domain
     root /var/www/belajar-cloud-php/public; # Sesuaikan path ke folder public project Anda
 
     client_max_body_size 10M;

@@ -32,7 +32,7 @@ Lalu restart PHP-FPM:
 sudo systemctl restart php8.1-fpm
 ```
 
-## 2. Edit Nginx Config
+## 2. Edit Nginx Config (Jika Menggunakan Nginx)
 
 Nginx juga membatasi ukuran body request. Edit file konfigurasi site Nginx Anda:
 
@@ -58,4 +58,28 @@ Simpan dan restart Nginx:
 ```bash
 sudo nginx -t
 sudo systemctl restart nginx
+```
+
+## 3. Konfigurasi Apache (Jika Menggunakan Apache2)
+
+Jika Anda menggunakan Apache, Anda bisa menggunakan file `.htaccess` di dalam folder `public/`.
+
+Pastikan konfigurasi Apache Anda (`/etc/apache2/sites-available/000-default.conf` atau file conf lainnya) mengizinkan override:
+
+```apache
+<Directory /var/www/belajar-cloud-php/public>
+    AllowOverride All
+</Directory>
+```
+
+Lalu buat/edit file `public/.htaccess` dan tambahkan:
+
+```apache
+php_value upload_max_filesize 10M
+php_value post_max_size 10M
+```
+
+Restart Apache setelah mengubah konfigurasi vhost (jika perlu ubah AllowOverride):
+```bash
+sudo systemctl restart apache2
 ```
